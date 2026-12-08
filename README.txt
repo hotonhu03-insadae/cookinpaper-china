@@ -7,7 +7,7 @@ Cook In Paper China – 정적 웹사이트 (업로드용)
    /company/      회사소개 (인사말, /company/#history 회사 연혁)
    /kora-pro/     KORA PRO
    /paper-pot/    종이냄비
-3. 폰트(Noto Serif KR/SC)와 스크롤 스크립트는 /fonts, /js 에 포함되어 있어
+3. 폰트(Noto Sans SC/KR)와 스크롤 스크립트는 /fonts, /js 에 포함되어 있어
    Google·외부 CDN 없이 중국에서도 동작합니다.
 4. 아직 필요한 것: 회사 정보(푸터 "미정"), 문의 폼 수신 처리(이메일/서버), 맞춤 제작·소식 페이지.
    중국 본토 서버 사용 시 ICP 备案 필요, 홍콩 서버는 불필요.
