@@ -34,6 +34,12 @@ const api=live?{
  async inq(){const out=[];for(let o=0;;o+=1000){const r=await authed(inqPath+"?select=*&order=created_at.desc,id.desc&limit=1000&offset="+o);out.push(...r);if(r.length<1000)return out}},
  async upd(id,p){const r=await authed(inqPath+"?id=eq."+id+"&select=id",{method:"PATCH",headers:{Prefer:"return=representation"},body:p});if(!r.length)throw new Err("이미 삭제된 문의입니다.")},
  async del(id){await authed(inqPath+"?id=eq."+id,{method:"DELETE"})},
+ /* 파일 올리기: 진행률 표시를 위해 XHR 사용 */
+ async up(blob,ext,prog){await authed("/rest/v1/admins?select=user_id");const name=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+  await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open("POST",cfg.url+"/storage/v1/object/media/"+name);x.setRequestHeader("apikey",cfg.key);x.setRequestHeader("Authorization","Bearer "+ses.at);x.setRequestHeader("Content-Type",blob.type);x.setRequestHeader("cache-control","max-age=31536000");
+   x.upload.onprogress=e=>e.lengthComputable&&prog(Math.round(e.loaded/e.total*100));x.onload=()=>x.status<300?ok():no(new Err(x.status===413||/too large|exceeded/i.test(x.responseText)?"파일이 너무 큽니다. (최대 50MB)":"파일을 올리지 못했습니다. ("+x.status+")"));x.onerror=()=>no(new Err("업로드가 중단되었습니다. 인터넷 연결을 확인해 주세요."));x.send(blob)});
+  return cfg.url+"/storage/v1/object/public/media/"+name},
+ async rm(names){for(const n of names)await authed("/storage/v1/object/media/"+n,{method:"DELETE"})},
  async pw(cur,password){try{await raw("/auth/v1/token?grant_type=password",{method:"POST",body:{email:ses.email,password:cur}}).then(setSes)}catch(e){throw e.status===400?new Err("현재 비밀번호가 올바르지 않습니다."):e}
   try{await authed("/auth/v1/user",{method:"PUT",body:{password}})}catch(e){throw e.code==="weak_password"?new Err("더 안전한 비밀번호를 입력해 주세요."):e.code==="same_password"?new Err("현재 비밀번호와 다른 비밀번호를 입력해 주세요."):e}}
 }:{
@@ -44,6 +50,7 @@ const api=live?{
    a=a.concat([s(0.1,{name:"샘플 1",company:"샘플 회사 A",subject:"[샘플] KORA PRO 采购咨询",message:"这是用于演示的示例咨询。"}),s(1.2,{name:"샘플 2",company:"샘플 회사 B",subject:"[샘플] Custom paper pot",message:"This is a sample inquiry for the demo.",lang:"en",status:"doing"}),s(3.1,{name:"샘플 3",company:"",subject:"[샘플] 纸锅样品",message:"这是用于演示的示例咨询。",status:"done"})]);LS.set("cip-demo-inq",a)}return a},
  async upd(id,p){const a=LS.get("cip-demo-inq")||[];Object.assign(a.find(x=>x.id===id)||{},p);LS.set("cip-demo-inq",a)},
  async del(id){LS.set("cip-demo-inq",(LS.get("cip-demo-inq")||[]).filter(x=>x.id!==id))},
+ async up(blob){if(blob.size>7e5)throw new Err("데모 모드에서는 용량이 큰 파일을 저장할 수 없습니다.");return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(blob)})},async rm(){},
  async pw(){throw new Err("데모 모드에서는 비밀번호를 바꿀 수 없습니다.")}
 };
 
@@ -52,7 +59,7 @@ let doc={},saved="{}",ver=null,inq=[],view="dash",open=new Set(),flt="all",qry="
 const DH=DEF.HIST.map(x=>({y:x.y,zh:x.zh,en:x.en})),DF=DEF.FAQ.map(f=>({q:f.q,a:f.a}));
 /* 기본값과 같은 내용은 저장하지 않는다 */
 const norm=d=>{const o={};const t={};for(const l of L){const e=Object.entries((d.t||{})[l]||{}).filter(([k,v])=>v!==DEF.T[l][k]);if(e.length)t[l]=Object.fromEntries(e.sort((a,b)=>a[0]<b[0]?-1:1))}
- if(Object.keys(t).length)o.t=t;if((d.off||[]).length)o.off=[...d.off].sort();
+ if(Object.keys(t).length)o.t=t;if((d.off||[]).length)o.off=[...d.off].sort();if(Object.keys(d.m||{}).length)o.m=Object.fromEntries(Object.entries(d.m).sort((a,b)=>a[0]<b[0]?-1:1));
  if(d.hist&&JSON.stringify(d.hist)!==JSON.stringify(DH))o.hist=d.hist;if(d.faq&&JSON.stringify(d.faq)!==JSON.stringify(DF))o.faq=d.faq;return o};
 const ser=()=>JSON.stringify(norm(doc)),dirty=()=>ser()!==saved;
 const val=(l,k)=>((doc.t||{})[l]||{})[k]??DEF.T[l][k]??"";
@@ -70,9 +77,9 @@ const p2=n=>String(n).padStart(2,"0"),dt=(s,t)=>{const d=new Date(s);return d.ge
 
 /* ---------- 저장 막대 ---------- */
 const bar=h("div",{class:"save",hidden:true},h("span",{},"저장하지 않은 변경 사항이 있습니다."),h("div",{},
- h("button",{class:"btn",onclick:async()=>{if(await ask("변경 사항을 취소할까요?","마지막으로 저장한 상태로 돌아갑니다.","변경 취소")){doc=JSON.parse(saved);draw()}}},"변경 취소"),
+ h("button",{class:"btn",onclick:async()=>{if(await ask("변경 사항을 취소할까요?","마지막으로 저장한 상태로 돌아갑니다.","변경 취소")){doc=JSON.parse(saved);draw();sweep([])}}},"변경 취소"),
  solo?null:h("button",{class:"btn",onclick:()=>preview()},"미리보기"),
- h("button",{class:"btn pri",onclick:guard(async()=>{const s=ser();ver=await api.save(JSON.parse(s),ver);saved=s;mark();toast("저장했습니다. 홈페이지에 바로 반영됩니다.")})},"저장하고 게시")));
+ h("button",{class:"btn pri",onclick:guard(async()=>{const s=ser(),was=files(JSON.parse(saved));ver=await api.save(JSON.parse(s),ver);saved=s;sweep(was);mark();toast("저장했습니다. 홈페이지에 바로 반영됩니다.")})},"저장하고 게시")));
 const mark=()=>{bar.hidden=!dirty()};
 const siteUrl=(p,q)=>"../"+p+(location.protocol==="file:"?"index.html":"")+(q||"");
 const preview=()=>{LS.set("cip-draft",norm(doc));const p=MAP.find(x=>x.id===view);window.open(siteUrl(p?p.path:view==="faq"?"kora-pro/":view==="hist"?"company/":"","?preview=1"),"_blank")};
@@ -132,9 +139,33 @@ const field=f=>{const ko=DEF.T.ko[f.k],ch=()=>L.some(l=>val(l,f.k)!==DEF.T[l][f.
   const back=h("button",{class:"lnk",type:"button",hidden:!ch(),onclick:()=>{L.forEach(l=>setVal(l,f.k,DEF.T[l][f.k]));const n=mk();box.replaceWith(n);box=n}},"원래 문구로");
   return h("div",{class:"fld"},h("div",{class:"lb"},f.n,back),ko&&ko!==DEF.T.en[f.k]&&h("div",{class:"ko"},"한국어 원고: "+ko),h("div",{class:"two"},L.map(l=>h("label",{},LN[l],h("textarea",{rows:1,lang:l,value:val(l,f.k),oninput:e=>{setVal(l,f.k,e.target.value);back.hidden=!ch()}})))))};return box=mk()};
 const page=P=>[P.note&&h("p",{class:"note"},P.note),...P.secs.map(s=>{const id="sec:"+s.id,key=P.id+s.id,can=!s.fixed&&!s.menu;let ex=open.has(key);
- const inn=h("div",{class:"in",hidden:!ex}),fill=()=>{if(!inn.childNodes.length)inn.append(...[s.note&&h("p",{class:"note",style:"margin-top:12px"},s.note),...s.f.map(field),...(s.items||[]).map(item),s.link&&h("p",{style:"margin:16px 0 0"},h("button",{class:"btn sm",onclick:()=>{view=s.link==="faq"?"faq":"hist";draw();scrollTo(0,0)}},s.link==="faq"?"질문과 답변 편집하기":"연혁 편집하기"))].filter(Boolean))};if(ex)fill();
+ const inn=h("div",{class:"in",hidden:!ex}),fill=()=>{if(!inn.childNodes.length)inn.append(...[s.note&&h("p",{class:"note",style:"margin-top:12px"},s.note),s.m&&slots(s.m),...s.f.map(field),...(s.items||[]).map(item),s.link&&h("p",{style:"margin:16px 0 0"},h("button",{class:"btn sm",onclick:()=>{view=s.link==="faq"?"faq":"hist";draw();scrollTo(0,0)}},s.link==="faq"?"질문과 답변 편집하기":"연혁 편집하기"))].filter(Boolean))};if(ex)fill();
  const c=h("section",{class:"card sec"+(can&&isOff(id)?" offed":"")},h("div",{class:"hd"},h("button",{class:"ttl","aria-expanded":String(ex),onclick:e=>{ex=!ex;ex?open.add(key):open.delete(key);fill();inn.hidden=!ex;e.currentTarget.setAttribute("aria-expanded",ex)}},s.name),can&&sw(!isOff(id),v=>{setOff(id,!v);c.classList.toggle("offed",!v)},s.name)),inn);return c})].filter(Boolean);
 const item=i=>{const id="it:"+i.id;const c=h("div",{class:"itm"+(isOff(id)?" offed":"")},h("div",{class:"hd"},h("b",{},i.name),sw(!isOff(id),v=>{setOff(id,!v);c.classList.toggle("offed",!v)},i.name)),i.f.map(field));return c};
+
+/* ---------- 사진 · 영상 ---------- */
+const AS=solo?"":"../",isV=p=>/\.mp4$/.test(p),PO={"video/hero.mp4":"video/poster.jpg","video/vision4.mp4":"video/vision4.jpg","video/tagline.mp4":"img/tagline.jpg","video/kp-c3.mp4":"img/kp-c3.jpg"};
+const toBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+const paint=(src,w,h0,max)=>{const k=Math.min(1,max/Math.max(w,h0)),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h0*k);const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(src,0,0,c.width,c.height);return c};
+const encode=async c=>{let b=await toBlob(c,"image/webp",live?.88:.7);if(!b||b.type!=="image/webp")b=await toBlob(c,"image/png");if(b.size>3e6)b=await toBlob(c,"image/jpeg",.88);return b};
+const extOf=b=>({"image/webp":"webp","image/png":"png","image/jpeg":"jpg","video/mp4":"mp4","video/webm":"webm"})[b.type];
+const prepImg=async f=>{if(!/^image\/(jpeg|png|webp)$/.test(f.type))throw new Err("JPG, PNG, WebP 사진만 올릴 수 있습니다.");let b;try{b=await createImageBitmap(f)}catch(e){throw new Err("사진 파일을 읽을 수 없습니다.")}return encode(paint(b,b.width,b.height,live?2400:1000))};
+const prepVid=f=>new Promise((ok,no)=>{if(!/^video\/(mp4|webm)$/.test(f.type))return no(new Err("MP4 또는 WebM 영상만 올릴 수 있습니다."));if(f.size>50*1048576)return no(new Err("영상은 최대 50MB까지 올릴 수 있습니다. 지금 파일은 "+Math.ceil(f.size/1048576)+"MB입니다."));
+ const u=URL.createObjectURL(f),v=document.createElement("video"),bad=()=>{clearTimeout(t);URL.revokeObjectURL(u);no(new Err("재생할 수 없는 영상 형식입니다. H.264 MP4로 변환해 주세요."))},t=setTimeout(bad,20000);
+ v.muted=true;v.preload="auto";v.onerror=bad;v.onloadeddata=()=>{if(!v.videoWidth)return bad();v.onseeked=async()=>{clearTimeout(t);try{const c=paint(v,v.videoWidth,v.videoHeight,1600);const b=await encode(c);URL.revokeObjectURL(u);ok(b)}catch(e){bad()}};v.currentTime=Math.min(.1,(v.duration||1)/2)};v.src=u});
+/* 더 이상 쓰지 않는 업로드 파일 정리 */
+let ups=new Set();const files=d=>Object.values(d.m||{}).flatMap(x=>[x.src,x.poster]).filter(Boolean);
+const sweep=was=>{const use=new Set([...files(JSON.parse(saved)),...files(doc)]),del=[...new Set([...was,...ups])].filter(u=>!use.has(u)&&u.includes("/public/media/"));ups=new Set([...ups].filter(u=>use.has(u)));if(del.length)api.rm(del.map(u=>u.split("/").pop())).catch(e=>console.warn("파일 정리 실패",e))};
+const slot=s=>{const vid=isV(s.p),id="m:"+s.p;let box;const mk=()=>{const cur=(doc.m||{})[s.p],msg=h("span",{class:"note"},"");
+  const size=(w,q)=>{if(!msg.dataset.b)msg.textContent=w+" × "+q};
+  const view=vid?(cur||!solo?h("video",{controls:true,muted:true,playsinline:true,preload:"none",poster:cur?cur.poster:AS+PO[s.p],src:cur?cur.src:AS+s.p}):h("img",{src:PO[s.p],alt:s.n})):h("img",{src:cur?cur.src:AS+s.p,alt:s.n,loading:"lazy",onload:e=>size(e.target.naturalWidth,e.target.naturalHeight)});
+  const inp=h("input",{type:"file",hidden:true,accept:vid?"video/mp4,video/webm":"image/jpeg,image/png,image/webp",onchange:guard(async()=>{const f=inp.files[0];inp.value="";if(!f)return;msg.dataset.b=1;box.setAttribute("aria-busy","true");btn.disabled=true;
+   try{msg.textContent="준비 중…";const pic=await(vid?prepVid:prepImg)(f),pr=n=>msg.textContent="올리는 중 "+n+"%";const o={};
+    if(vid){o.src=await api.up(f,extOf(f),pr);ups.add(o.src);o.poster=await api.up(pic,extOf(pic),()=>{});ups.add(o.poster)}else{o.src=await api.up(pic,extOf(pic),pr);ups.add(o.src)}
+    doc.m=doc.m||{};doc.m[s.p]=o;mark();toast("바꿨습니다. 저장하면 홈페이지에 반영됩니다.")}finally{re()}})});
+  const btn=h("button",{class:"btn sm",type:"button",onclick:()=>inp.click()},vid?"영상 바꾸기":"사진 바꾸기");
+  const c=h("div",{class:"slot"+(s.o&&isOff(id)?" offed":"")},h("div",{class:"pic"},view),h("div",{class:"hd"},h("b",{},s.n),s.o&&sw(!isOff(id),v=>{setOff(id,!v);c.classList.toggle("offed",!v)},s.n)),msg,h("div",{class:"act"},btn,cur&&h("button",{class:"lnk",type:"button",onclick:()=>{delete doc.m[s.p];mark();re()}},vid?"원래 영상으로":"원래 사진으로")),inp);return c},re=()=>{const n=mk();box.replaceWith(n);box=n};return box=mk()};
+const slots=a=>h("div",{class:"fld"},h("div",{class:"lb"},a.some(s=>isV(s.p))?(a.every(s=>isV(s.p))?"영상":"사진 · 영상"):"사진"),h("div",{class:"slots"},a.map(slot)),h("div",{class:"ko"},[a.some(s=>!isV(s.p))&&"사진은 지금과 비슷한 가로세로 비율이 좋습니다. 큰 사진은 자동으로 줄입니다.",a.some(s=>isV(s.p))&&"영상은 H.264 MP4, 최대 50MB(20MB 이하 권장)이며 소리 없이 반복 재생됩니다."].filter(Boolean).join(" ")));
 
 /* ---------- 연혁 · FAQ ---------- */
 const reset=k=>h("button",{class:"btn",disabled:!doc[k],onclick:async()=>{if(await ask("원래 내용으로 되돌릴까요?","이 화면에서 수정한 내용이 모두 처음 상태로 돌아갑니다. 저장해야 홈페이지에 반영됩니다.","되돌리기")){delete doc[k];draw()}}},"원래 내용으로");

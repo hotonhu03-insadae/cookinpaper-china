@@ -92,6 +92,12 @@ td button.row{background:none;border:0;padding:0;text-align:left;font-weight:500
 .itm .hd{flex-wrap:wrap}
 .itm.offed .two,.itm.offed .ko,.sec.offed .in{opacity:.55}
 .act{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.slot{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;align-content:start;background:#fcfcfb}
+.slot .pic{aspect-ratio:4/3;background:var(--soft);border-radius:6px;overflow:hidden}
+.slot .pic>*{width:100%;height:100%;object-fit:contain;display:block}
+.slot .note{font-size:12px;min-height:19px}
+.slot.offed .pic{opacity:.35}.slot[aria-busy] .pic{opacity:.5}
 .yr{display:flex;align-items:center;gap:8px;font-weight:600}.yr input{width:92px;font-size:18px;font-weight:700}
 .hr{display:grid;grid-template-columns:84px minmax(0,1fr) 84px minmax(0,1fr) 142px;gap:8px;align-items:start;margin-top:10px}
 .hr.offed>:not(.act){opacity:.5}

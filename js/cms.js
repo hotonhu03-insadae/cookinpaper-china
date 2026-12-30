@@ -8,10 +8,26 @@ const head=()=>{const h={apikey:cfg.key,"Content-Type":"application/json"};if(cf
 const hide=(el,v)=>el&&el.classList.toggle("cms-off",v);
 const navLinks=k=>$$('.sub [data-t="'+k+'"],.drawer p [data-t="'+k+'"],footer a[data-t="'+k+'"],.ptabs [data-t="'+k+'"],.kpn [data-t="'+k+'"]');
 
+/* 사진·영상 자리: 원본 파일 경로로 찾는다 */
+const rel=u=>(u||"").replace(/^(\.\.?\/)+/,""),slots={},add=(p,o)=>{if(p)(slots[p]=slots[p]||[]).push(o)};
+$$("#home img,.pga img").forEach(e=>add(rel(e.getAttribute("src")),{e,src:e.getAttribute("src")}));
+$$("video").forEach(e=>{const s=e.querySelector("source");add(rel(s?s.getAttribute("src"):e.dataset.src),{e,v:1,lazy:!s,src:s?s.getAttribute("src"):e.dataset.src,poster:e.getAttribute("poster")})});
+const media=m=>{for(const p in slots)for(const o of slots[p]){const n=m[p]||{},src=n.src||o.src;
+ if(!o.v){if(!m[p]&&o.by)continue;if(o.e.getAttribute("src")!==src)o.e.src=src;continue}
+ const po=n.poster||o.poster;if(o.e.getAttribute("poster")!==po){o.e.setAttribute("poster",po);if(o.e.id==="hv")o.e.style.backgroundImage=n.poster?'url("'+n.poster+'")':"";
+  (slots[rel(o.poster)]||[]).forEach(x=>{if(!x.v){x.by=!!n.poster;x.e.src=po}})}
+ if((o.now||o.src)===src)continue;o.now=src;
+ if(o.lazy){o.e.dataset.src=src;if(!o.e.getAttribute("src"))continue}
+ o.e.src=src;o.e.load();o.e.play().catch(()=>{})}};
+
 const apply=d=>{d=d&&typeof d==="object"?d:{};const off=new Set(d.off||[]),t=d.t||{};
  for(const l of ["zh","en"])Object.assign(C.T[l],base[l],t[l]||{});
  C.set(Array.isArray(d.hist)?d.hist:null,Array.isArray(d.faq)?d.faq:null);
  $$(".cms-off").forEach(e=>e.classList.remove("cms-off"));
+ media(d.m||{});
+ $$(".fsl").forEach(f=>{const im=$$("img,video",f),o=im.map(e=>{const p=Object.keys(slots).find(k=>slots[k].some(x=>x.e===e));return off.has("m:"+p)});if(o.every(Boolean))return;
+  const dots=[...(f.parentElement.querySelector(".fdots")||{children:[]}).children];im.forEach((e,i)=>{hide(e,o[i]);hide(dots[i],o[i])});
+  const c=im.findIndex(e=>e.classList.contains("on"));if(o[c]){const n=o.indexOf(false);im.forEach((e,i)=>{e.classList.toggle("on",i===n);if(dots[i])dots[i].classList.toggle("on",i===n)})}});
  const navOff=new Set();
  for(const p of M)for(const s of p.secs){
   if(off.has("sec:"+s.id)){(s.sel||[]).forEach(q=>$$(q).forEach(e=>hide(e,true)));(s.nav||[]).forEach(k=>navOff.add(k))}

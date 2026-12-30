@@ -62,6 +62,20 @@ drop policy if exists "admin delete" on public.inquiries;
 create policy "admin delete" on public.inquiries for delete to authenticated
   using (exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
 
+-- 3-2) 사진·영상 저장소 (보기는 누구나, 올리기·삭제는 관리자만) --------------
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+values ('media', 'media', true, 52428800, array['image/jpeg','image/png','image/webp','video/mp4','video/webm'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "media admin read" on storage.objects;
+create policy "media admin read" on storage.objects for select to authenticated
+  using (bucket_id = 'media' and exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
+drop policy if exists "media admin upload" on storage.objects;
+create policy "media admin upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
+drop policy if exists "media admin delete" on storage.objects;
+create policy "media admin delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and exists (select 1 from public.admins a where a.user_id = (select auth.uid())));
+
 -- 4) 권한: 필요한 것만 연다 ---------------------------------------------------
 revoke all on public.admins, public.site_content, public.inquiries from anon, authenticated;
 grant select on public.admins to authenticated;
