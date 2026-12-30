@@ -575,7 +575,7 @@ body.pgk footer{margin-top:0!important}
   </nav>
   <div class="util">
    <div class="lang" role="group" aria-label="Language">
-    <button data-l="zh"><span>中文</span></button><button data-l="en"><span>EN</span></button><button data-l="ko"><span>한국어</span></button>
+    <button data-l="zh"><span>中文</span></button><button data-l="en"><span>EN</span></button>
    </div>
    <button class="burger" id="bg" aria-label="Menu"><s></s><s></s><s></s></button>
   </div>
@@ -836,7 +836,7 @@ nw:"소식",more:"더보기",nw1:"최신 소식",nw1d:"쿡인페이퍼의 국내
 q1:"문의하실 내용이 있으신가요?",q2:"쿡인페이퍼 제품 구매 및 협업 관련 기타 문의사항을 남겨주시면, 빠르고 정확하게 답변 도와드리겠습니다.",
 fName:"성함",fCo:"회사명",fTel:"연락처",fMail:"이메일",fSub:"제목",fMsg:"문의 내용",fSend:"문의하기",fOk:"문의가 접수되었습니다. (데모 페이지: 메일 미연동)",
 ci1:"상호",ci2:"사업자등록번호",ci3:"주소",ci4:"대표자",ci5:"대표 연락처 / 팩스",ci6:"대표 이메일",tbd:"예정"}};
-let lang="zh";
+let lang="zh";delete T.ko;
 try{const s=localStorage.getItem("cip-lang");if(T[s])lang=s}catch(e){}
 const setLang=l=>{lang=l;const d=T[l];document.documentElement.lang=l==="zh"?"zh-CN":l;
  document.querySelectorAll("[data-t]").forEach(el=>{const v=d[el.dataset.t];if(v!=null)el.textContent=v});
