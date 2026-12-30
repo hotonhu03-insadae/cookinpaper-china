@@ -76,11 +76,12 @@ const sw=(on,f,label)=>{const b=h("button",{class:"sw",type:"button",role:"switc
 const p2=n=>String(n).padStart(2,"0"),dt=(s,t)=>{const d=new Date(s);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+(t?" "+p2(d.getHours())+":"+p2(d.getMinutes()):"")};
 
 /* ---------- 저장 막대 ---------- */
-const bar=h("div",{class:"save",hidden:true},h("span",{},"저장하지 않은 변경 사항이 있습니다."),h("div",{},
+const bar=h("div",{class:"save",hidden:true},h("span",{role:"status"},""),h("div",{},
  h("button",{class:"btn",onclick:async()=>{if(await ask("변경 사항을 취소할까요?","마지막으로 저장한 상태로 돌아갑니다.","변경 취소")){doc=JSON.parse(saved);draw();sweep([])}}},"변경 취소"),
  solo?null:h("button",{class:"btn",onclick:()=>preview()},"미리보기"),
  h("button",{class:"btn pri",onclick:guard(async()=>{const s=ser(),was=files(JSON.parse(saved));ver=await api.save(JSON.parse(s),ver);saved=s;sweep(was);mark();toast("저장했습니다. 홈페이지에 바로 반영됩니다.")})},"저장하고 게시")));
-const mark=()=>{bar.hidden=!dirty()};
+/* 편집 화면에서는 항상 보이고, 바뀐 내용이 있을 때만 버튼이 켜진다 */
+const mark=()=>{const d=dirty(),t=d?"저장하지 않은 변경 사항이 있습니다.":"내용을 수정한 뒤 [저장하고 게시]를 누르면 홈페이지에 반영됩니다.";bar.hidden=!d&&["dash","inq","acc"].includes(view);bar.classList.toggle("on",d);if(bar.firstChild.textContent!==t)bar.firstChild.textContent=t;bar.querySelectorAll("button").forEach(b=>b.disabled=!d)};
 const siteUrl=(p,q)=>"../"+p+(location.protocol==="file:"?"index.html":"")+(q||"");
 const preview=()=>{LS.set("cip-draft",norm(doc));const p=MAP.find(x=>x.id===view);window.open(siteUrl(p?p.path:view==="faq"?"kora-pro/":view==="hist"?"company/":"","?preview=1"),"_blank")};
 addEventListener("beforeunload",e=>{if(ses&&dirty())e.preventDefault()});

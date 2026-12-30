@@ -103,6 +103,7 @@ td button.row{background:none;border:0;padding:0;text-align:left;font-weight:500
 .hr.offed>:not(.act){opacity:.5}
 .hh{font-size:12px;color:var(--mute);margin-bottom:-6px}
 .save{position:fixed;left:232px;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.06);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 28px;z-index:5}
+.save>span{color:var(--mute)}.save.on>span{color:var(--ink);font-weight:600}
 .save>div{display:flex;gap:8px}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:12px 20px;z-index:50;max-width:calc(100vw - 32px)}
 .toast.bad{background:var(--red)}
